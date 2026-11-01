@@ -4,6 +4,7 @@ const GITHUB_API = 'https://api.github.com';
 const TIME_ZONE = 'Asia/Tashkent';
 const RETRYABLE_STATUSES = new Set([408, 425, 429, 500, 502, 503, 504]);
 const MAX_ATTEMPTS = 5;
+const FETCH_TIMEOUT_MS = 15_000;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -11,7 +12,7 @@ async function fetchWithRetry(url, init = {}) {
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
     let response;
     try {
-      response = await fetch(url, { ...init, signal: AbortSignal.timeout(15_000) });
+      response = await fetch(url, { ...init, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
     } catch (error) {
       if (attempt === MAX_ATTEMPTS) throw error;
       const delay = 1_500 * (2 ** (attempt - 1));
@@ -50,14 +51,15 @@ function parsePrice(text) {
 }
 
 function parseCbuPage(html) {
-  const text = cellText(html);
+  const cleanHtml = html.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, '');
+  const text = cellText(cleanHtml);
   const update = text.match(/Update date:\s*(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4}),?\s*(\d{2}:\d{2})/i);
   const months = { Jan:'01', Feb:'02', Mar:'03', Apr:'04', May:'05', Jun:'06', Jul:'07', Aug:'08', Sep:'09', Oct:'10', Nov:'11', Dec:'12' };
   if (!update || !months[update[2]]) throw new Error('Could not find the CBU update date');
   const date = `${update[3]}-${months[update[2]]}-${update[1].padStart(2, '0')}`;
   const bars = [];
 
-  for (const [, rowHtml] of html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)) {
+  for (const [, rowHtml] of cleanHtml.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)) {
     const cells = [...rowHtml.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(([, cell]) => cellText(cell));
     const weight = cells[0]?.match(/^(5|10|20|50|100)\s*grams?$/i);
     if (!weight || cells.length < 4) continue;
@@ -102,7 +104,7 @@ async function fetchUsdRate(date) {
   throw new Error(`Could not find a CBU USD rate for ${date} or the preceding six days`);
 }
 
-function localDate() {
+function collectionDate() {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit',
   }).format(new Date());
@@ -122,22 +124,25 @@ function encodeBase64Utf8(value) {
   return btoa(binary);
 }
 
-function githubHeaders(env) {
+function githubHeaders() {
   return {
     accept: 'application/vnd.github+json',
-    authorization: `Bearer ${env.GITHUB_TOKEN}`,
+    authorization: `Bearer ${process.env.GITHUB_TOKEN}`,
     'x-github-api-version': '2022-11-28',
     'user-agent': 'GoldTracker-DailyUpdater',
   };
 }
 
-async function saveHistory(env, snapshot) {
-  const owner = env.GITHUB_OWNER;
-  const repo = env.GITHUB_REPO;
-  const branch = env.GITHUB_BRANCH || 'main';
+async function saveHistory(snapshot) {
+  const owner = process.env.GITHUB_OWNER;
+  const repo = process.env.GITHUB_REPO;
+  const branch = process.env.GITHUB_BRANCH || 'main';
   const filePath = 'public/data/history.json';
   const url = `${GITHUB_API}/repos/${owner}/${repo}/contents/${filePath}?ref=${encodeURIComponent(branch)}`;
-  const response = await fetch(url, { headers: githubHeaders(env) });
+  const response = await fetch(url, {
+    headers: githubHeaders(),
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  });
   if (!response.ok) throw new Error(`GitHub history read returned HTTP ${response.status}: ${await response.text()}`);
   const currentFile = await response.json();
   const history = JSON.parse(decodeBase64Utf8(currentFile.content));
@@ -148,30 +153,31 @@ async function saveHistory(env, snapshot) {
 
   const update = await fetch(`${GITHUB_API}/repos/${owner}/${repo}/contents/${filePath}`, {
     method: 'PUT',
-    headers: { ...githubHeaders(env), 'content-type': 'application/json' },
+    headers: { ...githubHeaders(), 'content-type': 'application/json' },
     body: JSON.stringify({
       message: `Update daily gold price history (${snapshot.date})`,
       content: encodeBase64Utf8(content),
       sha: currentFile.sha,
       branch,
     }),
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   });
   if (!update.ok) throw new Error(`GitHub history write returned HTTP ${update.status}: ${await update.text()}`);
   return sortedHistory.length;
 }
 
-function validateEnv(env) {
+function validateEnvironment() {
   for (const name of ['GITHUB_TOKEN', 'GITHUB_OWNER', 'GITHUB_REPO']) {
-    if (!env[name]) throw new Error(`Missing Worker secret or variable: ${name}`);
+    if (!process.env[name]) throw new Error(`Missing Lambda environment variable: ${name}`);
   }
 }
 
-async function updateDailyPrices(env, save = true) {
-  validateEnv(env);
+async function updateDailyPrices(save = true) {
+  validateEnvironment();
   const prices = await fetchGoldPrices();
   const usd = await fetchUsdRate(prices.date);
   const snapshot = {
-    date: localDate(),
+    date: collectionDate(),
     sourceDate: prices.date,
     publishedAt: prices.publishedAt,
     bars: prices.bars,
@@ -181,34 +187,20 @@ async function updateDailyPrices(env, save = true) {
     fetchedAt: new Date().toISOString(),
   };
   if (!save) return snapshot;
-  const count = await saveHistory(env, snapshot);
+  const count = await saveHistory(snapshot);
   console.log(`Saved CBU prices published ${prices.date} as collection date ${snapshot.date}; ${count} history rows`);
   return snapshot;
 }
 
-export default {
-  async fetch(request, env) {
-    const url = new URL(request.url);
-    if (url.pathname === '/health' && request.method === 'GET') {
-      return Response.json({ ok: true, service: 'gold-tracker-price-updater' });
-    }
-    if (url.pathname !== '/check' || request.method !== 'POST') {
-      return new Response('Not found', { status: 404 });
-    }
-    if (!env.MANUAL_TRIGGER_TOKEN || request.headers.get('authorization') !== `Bearer ${env.MANUAL_TRIGGER_TOKEN}`) {
-      return new Response('Unauthorized', { status: 401 });
-    }
-    try {
-      const snapshot = await updateDailyPrices(env, false);
-      return Response.json({ ok: true, cbuReachable: true, sourceDate: snapshot.sourceDate, barRows: snapshot.bars.length });
-    } catch (error) {
-      console.error('CBU reachability check failed:', error);
-      return Response.json({ ok: false, cbuReachable: false, error: error.message }, { status: 502 });
-    }
-  },
-
-  async scheduled(_controller, env) {
-    const snapshot = await updateDailyPrices(env);
-    console.log(`Daily update complete for ${snapshot.date}`);
-  },
+export const handler = async (event = {}) => {
+  const checkOnly = event.mode === 'check';
+  const snapshot = await updateDailyPrices(!checkOnly);
+  return {
+    ok: true,
+    cbuReachable: true,
+    wroteHistory: !checkOnly,
+    collectionDate: snapshot.date,
+    sourceDate: snapshot.sourceDate,
+    barRows: snapshot.bars.length,
+  };
 };

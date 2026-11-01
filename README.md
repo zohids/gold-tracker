@@ -19,28 +19,37 @@ Set `FETCH_ON_START=true` to refresh from bank whenever the server starts. Set `
 
 ## Daily schedule
 
-A Cloudflare Worker in `cloudflare-worker/` fetches CBU's page and USD rate at 06:00 UTC (11:00 Asia/Tashkent), then commits the daily snapshot to `public/data/history.json` using the GitHub Contents API. That commit triggers the GitHub Pages deployment workflow. Its protected `/check` endpoint tests CBU reachability without writing history. Each snapshot is keyed by its collection date in Uzbekistan time; the CBU publication date and time are preserved separately. A repeat run updates that collection day's row without creating duplicates.
+The AWS Lambda function in `aws-lambda/index.mjs` fetches CBU's gold prices and USD rate. Amazon EventBridge Scheduler invokes it daily at 11:00 Asia/Tashkent. Lambda commits each snapshot to `public/data/history.json` through GitHub's Contents API; that push starts the GitHub Pages deployment workflow. Each snapshot uses the collection date in Uzbekistan time and keeps CBU's publication date and time. A repeat run updates that day's row without creating duplicates.
 
-### Set up the Cloudflare updater
+### Set up the AWS updater
 
-1. Create or sign in to a Cloudflare account and install Node.js/npm if needed.
-2. Create a fine-grained GitHub personal access token for this repository with **Contents: Read and write** permission. Keep the token private.
-3. In Terminal, from the repository root, run:
+1. Push the latest project changes to GitHub. The workflow is now deploy-only; the scheduled CBU fetch runs in AWS.
+2. In GitHub, create a **fine-grained personal access token** for `zohids/gold-tracker` with **Contents: Read and write** permission. Keep it private; Lambda uses it to update only the history file.
+3. In the AWS Console, choose a region and open **Lambda → Create function → Author from scratch**. Set the name to `gold-tracker-update`, choose **Node.js 22.x**, keep **x86_64**, and create a new role with basic Lambda permissions.
+4. In the function's **Code** tab, replace the contents of `index.mjs` with [`aws-lambda/index.mjs`](aws-lambda/index.mjs), then choose **Deploy**.
+5. Under **Configuration → General configuration → Edit**, set the timeout to **5 minutes** and memory to **128 MB**. Leave the function outside a VPC; it only needs outbound HTTPS access.
+6. Under **Configuration → Environment variables**, add:
 
-   ```sh
-   cd cloudflare-worker
-   npx wrangler login
-   npx wrangler secret put GITHUB_TOKEN
-   npx wrangler secret put MANUAL_TRIGGER_TOKEN
-   npx wrangler deploy
+   | Key | Value |
+   | --- | --- |
+   | `GITHUB_TOKEN` | The fine-grained token from step 2 |
+   | `GITHUB_OWNER` | `zohids` |
+   | `GITHUB_REPO` | `gold-tracker` |
+   | `GITHUB_BRANCH` | `main` |
+
+   Lambda encrypts environment variables at rest. Do not put the token in the code or commit it to GitHub.
+7. Use **Test** with this event to check CBU and the USD rate without changing history:
+
+   ```json
+   { "mode": "check" }
    ```
 
-   Paste the GitHub token when prompted. For `MANUAL_TRIGGER_TOKEN`, use a different random secret (on macOS, `openssl rand -hex 32` generates one). Save it so you can run the connection check below. The Worker is configured for this repository in `wrangler.toml`.
-4. In the deploy output, copy the `workers.dev` URL. Open `<worker-url>/health`; it should return `{"ok":true,...}`.
-5. Test CBU reachability before waiting for the scheduled run. In Terminal, run `curl -X POST -H 'Authorization: Bearer YOUR_MANUAL_TRIGGER_TOKEN' 'https://YOUR_WORKER_URL/check'`, replacing both placeholders. A successful response includes `"cbuReachable":true` and the CBU publication date. This check does not write history.
-6. In Cloudflare, open the Worker’s **Settings → Triggers** and confirm the Cron Trigger is `0 6 * * *` (11:00 Asia/Tashkent). The next scheduled run writes history to GitHub; the resulting push deploys GitHub Pages.
+   Confirm the result reports `"cbuReachable": true` and `"barRows": 5`. If the test times out connecting to CBU, stop here: AWS cannot update the prices from that region either.
+8. Run a second Lambda test with an empty event `{}`. It should commit the daily snapshot to GitHub. Confirm that the commit appears and **Actions → Deploy Gold Tracker** succeeds.
+9. In the Lambda function, choose **Add trigger → EventBridge Scheduler**. Create a recurring schedule using `cron(0 11 * * ? *)`, set the time zone to **Asia/Tashkent**, turn off the flexible time window, use `{}` as the input, and let AWS create the schedule's execution role. Save the trigger.
+10. After the first scheduled run, check the function's **Monitor → View CloudWatch logs** and the GitHub Actions deployment.
 
-The Cloudflare free Workers plan currently allows Cron Triggers and up to five triggers per account. The first deployment requires a GitHub token, and the CBU connection check must pass before this can replace the existing updater. If the check fails, the CBU route is also unreachable from Cloudflare and the scheduled updater will need to run on a different network.
+AWS currently includes 1 million Lambda requests and 400,000 GB-seconds per month in the Lambda free tier, and EventBridge Scheduler includes 14 million invocations per month. One run a day is far below those quotas. Free usage is account-wide, so other workloads and ancillary services can affect the bill; set an AWS budget alert before leaving it scheduled.
 
 ## Source fields
 
@@ -50,7 +59,7 @@ Each saved snapshot also stores the bank USD-to-UZS exchange rate effective on t
 
 ## Publish with GitHub Pages
 
-The repository includes a workflow that deploys the static site to GitHub Pages when `main` changes. The Cloudflare Worker handles the daily fetch and history commit.
+The repository includes a workflow that deploys the static site to GitHub Pages when `main` changes. AWS handles the daily fetch and history commit.
 
 1. Push the project to the repository's default branch.
 2. In GitHub, open **Settings → Pages** and set **Source** to **GitHub Actions**.
@@ -58,4 +67,4 @@ The repository includes a workflow that deploys the static site to GitHub Pages 
 4. Push this workflow to GitHub, then open **Actions → Deploy Gold Tracker** and select **Run workflow** for the first deployment.
 5. After the workflow succeeds, open the site URL shown under **Settings → Pages**.
 
-Each successful Worker update pushes the changed history file to `main`, which redeploys the site.
+Each successful Lambda update pushes the changed history file to `main`, which redeploys the site.
