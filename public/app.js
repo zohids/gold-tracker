@@ -122,14 +122,22 @@ function showRange(days) {
 
 async function load() {
   try {
-    const historyResponse = await fetch(`data/history.json?updated=${Date.now()}`, { cache: 'no-store' });
+    const [historyResponse, currentResponse] = await Promise.all([
+      fetch(`data/history.json?updated=${Date.now()}`, { cache: 'no-store' }),
+      fetch('/api/current', { cache: 'no-store' }),
+    ]);
     if (!historyResponse.ok) throw new Error('Unable to load price data');
     const history = await historyResponse.json();
-    const current = history[0] || null;
-    priceHistory = history;
+    // The Vercel function supplies a fresh CBU quote on every page load. The
+    // JSON file remains the durable daily archive and is used if CBU is down.
+    const current = currentResponse.ok ? await currentResponse.json() : (history[0] || null);
+    const currentDate = current?.date;
+    priceHistory = currentDate
+      ? [current, ...history.filter((snapshot) => snapshot.date !== currentDate)]
+      : history;
     renderCurrent(current);
-    renderHistory(history);
-    updateMonthOptions(history);
+    renderHistory(priceHistory);
+    updateMonthOptions(priceHistory);
   } catch (error) {
     $('#published-date').textContent = 'Price data unavailable';
     $('#price-rows').innerHTML = '<tr><td colspan="4" class="loading-cell">Could not load prices. Please try again shortly.</td></tr>';

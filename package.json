@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
+    "preview": "node local-preview.js",
     "update": "node scripts/update-prices.js"
   },
   "dependencies": {
