@@ -9,7 +9,7 @@
     "update": "node scripts/update-prices.js"
   },
   "dependencies": {
-    "better-sqlite3": "^11.8.1",
+    "better-sqlite3": "^13.2.0",
     "cheerio": "^1.0.0",
     "express": "^4.21.2"
   }
