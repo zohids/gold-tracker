@@ -70,21 +70,25 @@ async function usdRate(sourceDate) {
   throw new Error('Could not find a CBU USD rate');
 }
 
+export async function fetchCurrentCbuPrices() {
+  const cbuResponse = await request(SOURCE_URL, { headers: { 'user-agent': 'GoldTracker/1.0' } });
+  if (!cbuResponse.ok) throw new Error(`CBU gold prices returned HTTP ${cbuResponse.status}`);
+  const gold = parseGoldPrices(await cbuResponse.text());
+  const usd = await usdRate(gold.sourceDate);
+  return {
+    date: gold.sourceDate,
+    ...gold,
+    usdRate: usd.rate,
+    usdRateDate: usd.date,
+    sourceUrl: SOURCE_URL,
+    fetchedAt: new Date().toISOString(),
+  };
+}
+
 export default async function handler(_request, response) {
   try {
-    const cbuResponse = await request(SOURCE_URL, { headers: { 'user-agent': 'GoldTracker/1.0' } });
-    if (!cbuResponse.ok) throw new Error(`CBU gold prices returned HTTP ${cbuResponse.status}`);
-    const gold = parseGoldPrices(await cbuResponse.text());
-    const usd = await usdRate(gold.sourceDate);
     response.setHeader('Cache-Control', 'no-store, max-age=0');
-    response.status(200).json({
-      date: gold.sourceDate,
-      ...gold,
-      usdRate: usd.rate,
-      usdRateDate: usd.date,
-      sourceUrl: SOURCE_URL,
-      fetchedAt: new Date().toISOString(),
-    });
+    response.status(200).json(await fetchCurrentCbuPrices());
   } catch (error) {
     response.setHeader('Cache-Control', 'no-store, max-age=0');
     response.status(502).json({ error: 'Unable to fetch current CBU prices', detail: error.message });

@@ -21,6 +21,22 @@ Set `FETCH_ON_START=true` to refresh from bank whenever the server starts. Set `
 
 The AWS Lambda function in `aws-lambda/index.mjs` fetches CBU's gold prices and USD rate. Amazon EventBridge Scheduler invokes it daily at 11:00 Asia/Tashkent. Lambda commits each snapshot to `public/data/history.json` through GitHub's Contents API; that push starts the GitHub Pages deployment workflow. Each snapshot uses the collection date in Uzbekistan time and keeps CBU's publication date and time. A repeat run updates that day's row without creating duplicates.
 
+### Use the Vercel daily recorder
+
+For a Vercel deployment, [`vercel.json`](vercel.json) invokes `/api/refresh` daily at **06:00 UTC (11:00 Uzbekistan time)**. The function fetches CBU, adds or replaces that calendar day's row in `public/data/history.json`, and commits it to GitHub. It is protected from public calls by `CRON_SECRET`.
+
+Before deploying, connect the Vercel project to this GitHub repository and add these **Production** environment variables in **Vercel → Project → Settings → Environment Variables**:
+
+| Key | Value |
+| --- | --- |
+| `CRON_SECRET` | A long random secret; do not commit it |
+| `GITHUB_TOKEN` | Fine-grained GitHub token with Contents read/write access to this repository |
+| `GITHUB_OWNER` | `zohids` |
+| `GITHUB_REPO` | `gold-tracker` |
+| `GITHUB_BRANCH` | `main` |
+
+Deploy after setting the variables. Vercel cron jobs only run on production deployments. Each scheduled commit must trigger a Vercel redeployment through the Git connection so the new `history.json` is published. The live `/api/current` route still provides the newest CBU quote between daily archive runs.
+
 ### Set up the AWS updater
 
 1. Push the latest project changes to GitHub. The workflow is now deploy-only; the scheduled CBU fetch runs in AWS.
