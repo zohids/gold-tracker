@@ -1,5 +1,69 @@
 [
   {
+    "date": "2026-12-03",
+    "sourceDate": "2026-12-03",
+    "publishedAt": "2026-12-03T09:48:00+05:00",
+    "bars": [
+      { "weight": 5, "selling": 8098000, "buybackIntact": 6995000, "buybackDamaged": 6925000 },
+      { "weight": 10, "selling": 16195000, "buybackIntact": 13990000, "buybackDamaged": 13849000 },
+      { "weight": 20, "selling": 32390000, "buybackIntact": 27981000, "buybackDamaged": 27698000 },
+      { "weight": 50, "selling": 80975000, "buybackIntact": 69952000, "buybackDamaged": 69246000 },
+      { "weight": 100, "selling": 161950000, "buybackIntact": 139905000, "buybackDamaged": 138491000 }
+    ],
+    "usdRate": 12045.97,
+    "usdRateDate": "2026-12-03",
+    "sourceUrl": "https://cbu.uz/en/banknotes-coins/gold-bars/prices/",
+    "fetchedAt": "2026-12-03T08:12:10.770Z"
+  },
+  {
+    "date": "2026-12-02",
+    "sourceDate": "2026-12-02",
+    "publishedAt": "2026-12-02T09:55:00+05:00",
+    "bars": [
+      { "weight": 5, "selling": 8091000, "buybackIntact": 6996000, "buybackDamaged": 6925000 },
+      { "weight": 10, "selling": 16183000, "buybackIntact": 13992000, "buybackDamaged": 13851000 },
+      { "weight": 20, "selling": 32366000, "buybackIntact": 27984000, "buybackDamaged": 27702000 },
+      { "weight": 50, "selling": 80914000, "buybackIntact": 69961000, "buybackDamaged": 69254000 },
+      { "weight": 100, "selling": 161829000, "buybackIntact": 139922000, "buybackDamaged": 138508000 }
+    ],
+    "usdRate": 12021.82,
+    "usdRateDate": "2026-12-02",
+    "sourceUrl": "https://cbu.uz/en/banknotes-coins/gold-bars/prices/",
+    "fetchedAt": "2026-12-03T08:12:10.770Z"
+  },
+  {
+    "date": "2026-12-01",
+    "sourceDate": "2026-12-01",
+    "publishedAt": "2026-12-01T00:00:00+05:00",
+    "bars": [
+      { "weight": 5, "selling": 8197000, "buybackIntact": 6995000, "buybackDamaged": null },
+      { "weight": 10, "selling": 16393000, "buybackIntact": 13991000, "buybackDamaged": null },
+      { "weight": 20, "selling": 32786000, "buybackIntact": 27981000, "buybackDamaged": null },
+      { "weight": 50, "selling": 81965000, "buybackIntact": 69953000, "buybackDamaged": null },
+      { "weight": 100, "selling": 163931000, "buybackIntact": 139906000, "buybackDamaged": null }
+    ],
+    "usdRate": 12029.22,
+    "usdRateDate": "2026-12-01",
+    "sourceUrl": "https://cbu.uz/en/banknotes-coins/gold-bars/prices/",
+    "fetchedAt": "2026-12-03T08:12:10.770Z"
+  },
+  {
+    "date": "2026-11-30",
+    "sourceDate": "2026-11-30",
+    "publishedAt": "2026-11-30T11:39:00+05:00",
+    "bars": [
+      { "weight": 5, "selling": 8218000, "buybackIntact": 7014000, "buybackDamaged": 6943000 },
+      { "weight": 10, "selling": 16437000, "buybackIntact": 14028000, "buybackDamaged": 13886000 },
+      { "weight": 20, "selling": 32874000, "buybackIntact": 28056000, "buybackDamaged": 27773000 },
+      { "weight": 50, "selling": 82185000, "buybackIntact": 70140000, "buybackDamaged": 69432000 },
+      { "weight": 100, "selling": 164369000, "buybackIntact": 140281000, "buybackDamaged": 138864000 }
+    ],
+    "usdRate": 12017.7,
+    "usdRateDate": "2026-11-28",
+    "sourceUrl": "https://cbu.uz/en/banknotes-coins/gold-bars/prices/",
+    "fetchedAt": "2026-11-30T08:17:55.883Z"
+  },
+  {
     "date": "2026-10-22",
     "sourceDate": "2026-10-22",
     "publishedAt": "2026-10-22T09:30:00+05:00",
