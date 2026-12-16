@@ -3,17 +3,20 @@ const number = new Intl.NumberFormat('en-US');
 const dollars = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const dateFormat = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Tashkent' });
 let priceHistory = [];
+let historyPage = 1;
+const HISTORY_PAGE_SIZE = 10;
 
 function formatDate(value) {
   return dateFormat.format(new Date(`${value}T12:00:00+05:00`));
 }
 
 function pricePerGram(snapshot) {
-  const bar = snapshot.bars.find((entry) => entry.weight === 100);
+  const bar = snapshot.bars?.find((entry) => entry.weight === 100);
   return bar ? Math.round(bar.selling / 100) : null;
 }
 
 function moneyPair(uzs, rate, primary = false) {
+  if (!Number.isFinite(uzs) || !Number.isFinite(rate) || rate <= 0) return '<span class="money-pair unavailable-value">—</span>';
   return `<span class="money-pair"><span class="money-uzs${primary ? ' primary' : ''}">${number.format(uzs)} <small>UZS</small></span><span class="money-usd">$${dollars.format(uzs / rate)} USD</span></span>`;
 }
 
@@ -38,25 +41,36 @@ function renderCurrent(snapshot) {
 
 function renderHistory(history) {
   const host = $('#history-rows');
-  if (!history.length) return;
+  if (!history.length) {
+    host.innerHTML = '<div class="empty-history">Your daily price history will appear here after the first scheduled update.</div>';
+    return;
+  }
+  const pageCount = Math.ceil(history.length / HISTORY_PAGE_SIZE);
+  historyPage = Math.min(Math.max(historyPage, 1), pageCount);
   const selectedWeight = Number($('#history-weight').value || 100);
-  host.innerHTML = history.map((snapshot, index) => {
-    const selling = snapshot.bars.find((bar) => bar.weight === selectedWeight)?.selling;
+  const start = (historyPage - 1) * HISTORY_PAGE_SIZE;
+  host.innerHTML = history.slice(start, start + HISTORY_PAGE_SIZE).map((snapshot, pageIndex) => {
+    const index = start + pageIndex;
+    const isUnavailable = snapshot.status === 'unavailable';
+    const selling = snapshot.bars?.find((bar) => bar.weight === selectedWeight)?.selling;
     const currentGram = pricePerGram(snapshot);
     const previousGram = history[index + 1] ? pricePerGram(history[index + 1]) : null;
-    const delta = previousGram !== null ? currentGram - previousGram : null;
+    const delta = currentGram !== null && previousGram !== null ? currentGram - previousGram : null;
     const direction = delta === null || delta === 0 ? '—' : `${delta > 0 ? '+' : '−'}${number.format(Math.abs(delta))}`;
     const cls = delta > 0 ? '' : delta < 0 ? 'down' : '';
     const variance = previousGram === null || previousGram === 0 ? null : (delta / previousGram) * 100;
     const varianceText = variance === null ? '—' : (variance > 0 ? '+' : '') + variance.toFixed(2) + '%';
-    return `<div class="history-row">
-      <span class="history-date" title="CBU publication date: ${formatDate(snapshot.sourceDate || snapshot.date)}">${formatDate(snapshot.date)}<small>CBU ${formatDate(snapshot.sourceDate || snapshot.date)}</small></span>
+    return `<div class="history-row${isUnavailable ? ' is-unavailable' : ''}">
+      <span class="history-date" title="${isUnavailable ? 'No price data was captured' : `CBU publication date: ${formatDate(snapshot.sourceDate || snapshot.date)}`}">${formatDate(snapshot.date)}<small>${isUnavailable ? 'NO DATA CAPTURED' : `CBU ${formatDate(snapshot.sourceDate || snapshot.date)}`}</small></span>
       <span class="mono">${moneyPair(pricePerGram(snapshot), snapshot.usdRate)}</span>
       <span class="mono">${moneyPair(selling, snapshot.usdRate)}</span>
       <span class="change ${cls}">${direction} UZS</span>
       <span class="change ${cls}">${varianceText}</span>
     </div>`;
   }).join('');
+  $('#history-page-status').textContent = `PAGE ${historyPage} OF ${pageCount}`;
+  $('#history-prev').disabled = historyPage === 1;
+  $('#history-next').disabled = historyPage === pageCount;
 }
 
 function updateMonthOptions(history) {
@@ -136,6 +150,7 @@ async function load() {
       ? [current, ...history.filter((snapshot) => snapshot.date !== currentDate)]
       : history;
     renderCurrent(current);
+    historyPage = 1;
     renderHistory(priceHistory);
     updateMonthOptions(priceHistory);
   } catch (error) {
@@ -146,6 +161,14 @@ async function load() {
 
 const chartDialog = $('#chart-dialog');
 $('#history-weight').addEventListener('change', () => renderHistory(priceHistory));
+$('#history-prev').addEventListener('click', () => {
+  historyPage -= 1;
+  renderHistory(priceHistory);
+});
+$('#history-next').addEventListener('click', () => {
+  historyPage += 1;
+  renderHistory(priceHistory);
+});
 $('#open-chart').addEventListener('click', () => {
   chartDialog.showModal();
   showRange(7);

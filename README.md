@@ -19,7 +19,7 @@ Set `FETCH_ON_START=true` to refresh from bank whenever the server starts. Set `
 
 ## Daily schedule
 
-The AWS Lambda function in `aws-lambda/index.mjs` fetches CBU's gold prices and USD rate. Amazon EventBridge Scheduler invokes it daily at 11:00 Asia/Tashkent. Lambda commits each snapshot to `public/data/history.json` through GitHub's Contents API; that push starts the GitHub Pages deployment workflow. Each snapshot uses the collection date in Uzbekistan time and keeps CBU's publication date and time. A repeat run updates that day's row without creating duplicates.
+The AWS Lambda function in `aws-lambda/index.mjs` fetches CBU's gold prices and USD rate. Amazon EventBridge Scheduler invokes it daily at 11:00 Asia/Tashkent. Lambda commits each snapshot to `public/data/history.json` through GitHub's Contents API; that push starts the GitHub Pages deployment workflow. Each snapshot uses the collection date in Uzbekistan time and keeps CBU's publication date and time. A repeat run updates that day's row without creating duplicates. If a run fails, the archive records that date as unavailable; when a later run succeeds, it also fills any calendar dates that were entirely missed with unavailable rows instead of leaving invisible gaps.
 
 ### Use the Vercel daily recorder
 
@@ -62,7 +62,7 @@ Deploy after setting the variables. Vercel cron jobs only run on production depl
 
    Confirm the result reports `"cbuReachable": true` and `"barRows": 5`. If the test times out connecting to CBU, stop here: AWS cannot update the prices from that region either.
 8. Run a second Lambda test with an empty event `{}`. It should commit the daily snapshot to GitHub. Confirm that the commit appears and **Actions → Deploy Gold Tracker** succeeds.
-9. In the Lambda function, choose **Add trigger → EventBridge Scheduler**. Create a recurring schedule using `cron(0 11 * * ? *)`, set the time zone to **Asia/Tashkent**, turn off the flexible time window, use `{}` as the input, and let AWS create the schedule's execution role. Save the trigger.
+9. In the Lambda function, choose **Add trigger → EventBridge Scheduler**. Create a recurring schedule using `cron(0 11 * * ? *)`, set the time zone to **Asia/Tashkent**, turn off the flexible time window, use `{}` as the input, and let AWS create the schedule's execution role. In the schedule's retry policy, set a maximum event age and retry attempts, and configure a dead-letter queue or CloudWatch alarm so a disabled or repeatedly failing schedule is noticed promptly. Save the trigger.
 10. After the first scheduled run, check the function's **Monitor → View CloudWatch logs** and the GitHub Actions deployment.
 
 AWS currently includes 1 million Lambda requests and 400,000 GB-seconds per month in the Lambda free tier, and EventBridge Scheduler includes 14 million invocations per month. One run a day is far below those quotas. Free usage is account-wide, so other workloads and ancillary services can affect the bill; set an AWS budget alert before leaving it scheduled.

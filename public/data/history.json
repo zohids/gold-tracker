@@ -1,5 +1,45 @@
 [
   {
+    "date": "2026-12-08",
+    "status": "unavailable",
+    "failureReason": "No collection was recorded for this date.",
+    "bars": [],
+    "sourceUrl": "https://cbu.uz/en/banknotes-coins/gold-bars/prices/",
+    "fetchedAt": "2026-12-09T00:00:00.000Z"
+  },
+  {
+    "date": "2026-12-07",
+    "status": "unavailable",
+    "failureReason": "No collection was recorded for this date.",
+    "bars": [],
+    "sourceUrl": "https://cbu.uz/en/banknotes-coins/gold-bars/prices/",
+    "fetchedAt": "2026-12-09T00:00:00.000Z"
+  },
+  {
+    "date": "2026-12-06",
+    "status": "unavailable",
+    "failureReason": "No collection was recorded for this date.",
+    "bars": [],
+    "sourceUrl": "https://cbu.uz/en/banknotes-coins/gold-bars/prices/",
+    "fetchedAt": "2026-12-09T00:00:00.000Z"
+  },
+  {
+    "date": "2026-12-05",
+    "status": "unavailable",
+    "failureReason": "No collection was recorded for this date.",
+    "bars": [],
+    "sourceUrl": "https://cbu.uz/en/banknotes-coins/gold-bars/prices/",
+    "fetchedAt": "2026-12-09T00:00:00.000Z"
+  },
+  {
+    "date": "2026-12-04",
+    "status": "unavailable",
+    "failureReason": "No collection was recorded for this date.",
+    "bars": [],
+    "sourceUrl": "https://cbu.uz/en/banknotes-coins/gold-bars/prices/",
+    "fetchedAt": "2026-12-09T00:00:00.000Z"
+  },
+  {
     "date": "2026-12-03",
     "sourceDate": "2026-12-03",
     "publishedAt": "2026-12-03T09:48:00+05:00",

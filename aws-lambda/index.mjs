@@ -110,6 +110,23 @@ function collectionDate() {
   }).format(new Date());
 }
 
+function nextDate(date) {
+  const value = new Date(`${date}T12:00:00Z`);
+  value.setUTCDate(value.getUTCDate() + 1);
+  return value.toISOString().slice(0, 10);
+}
+
+function unavailableSnapshot(date, reason) {
+  return {
+    date,
+    status: 'unavailable',
+    failureReason: reason,
+    bars: [],
+    sourceUrl: SOURCE_URL,
+    fetchedAt: new Date().toISOString(),
+  };
+}
+
 function decodeBase64Utf8(base64) {
   const binary = atob(base64.replace(/\s/g, ''));
   return new TextDecoder().decode(Uint8Array.from(binary, (char) => char.charCodeAt(0)));
@@ -133,7 +150,7 @@ function githubHeaders() {
   };
 }
 
-async function saveHistory(snapshot) {
+async function saveHistory(snapshot, { fillMissing = true, replace = true } = {}) {
   const owner = process.env.GITHUB_OWNER;
   const repo = process.env.GITHUB_REPO;
   const branch = process.env.GITHUB_BRANCH || 'main';
@@ -147,7 +164,15 @@ async function saveHistory(snapshot) {
   const currentFile = await response.json();
   const history = JSON.parse(decodeBase64Utf8(currentFile.content));
   const snapshots = new Map(history.map((row) => [row.date, row]));
-  snapshots.set(snapshot.date, snapshot);
+  // A later successful run makes scheduler outages visible instead of silently
+  // leaving holes in the archive. Never replace an existing saved price.
+  if (fillMissing) {
+    const newestDate = [...snapshots.keys()].sort().at(-1);
+    for (let date = newestDate ? nextDate(newestDate) : snapshot.date; date < snapshot.date; date = nextDate(date)) {
+      if (!snapshots.has(date)) snapshots.set(date, unavailableSnapshot(date, 'No collection was recorded for this date.'));
+    }
+  }
+  if (replace || !snapshots.has(snapshot.date)) snapshots.set(snapshot.date, snapshot);
   const sortedHistory = [...snapshots.values()].sort((a, b) => b.date.localeCompare(a.date));
   const content = `${JSON.stringify(sortedHistory, null, 2)}\n`;
 
@@ -185,6 +210,7 @@ async function updateDailyPrices(save = true) {
     usdRateDate: usd.date,
     sourceUrl: SOURCE_URL,
     fetchedAt: new Date().toISOString(),
+    status: 'available',
   };
   if (!save) return snapshot;
   const count = await saveHistory(snapshot);
@@ -194,13 +220,26 @@ async function updateDailyPrices(save = true) {
 
 export const handler = async (event = {}) => {
   const checkOnly = event.mode === 'check';
-  const snapshot = await updateDailyPrices(!checkOnly);
-  return {
-    ok: true,
-    cbuReachable: true,
-    wroteHistory: !checkOnly,
-    collectionDate: snapshot.date,
-    sourceDate: snapshot.sourceDate,
-    barRows: snapshot.bars.length,
-  };
+  try {
+    const snapshot = await updateDailyPrices(!checkOnly);
+    return {
+      ok: true,
+      cbuReachable: true,
+      wroteHistory: !checkOnly,
+      collectionDate: snapshot.date,
+      sourceDate: snapshot.sourceDate,
+      barRows: snapshot.bars.length,
+    };
+  } catch (error) {
+    // If CBU is unavailable but GitHub still works, preserve an explicit blank
+    // row for today. A later successful run fills any dates missed entirely.
+    if (!checkOnly && process.env.GITHUB_TOKEN && process.env.GITHUB_OWNER && process.env.GITHUB_REPO) {
+      try {
+        await saveHistory(unavailableSnapshot(collectionDate(), `Collection failed: ${error.message}`), { fillMissing: true, replace: false });
+      } catch (saveError) {
+        console.error(`Could not record failed collection: ${saveError.message}`);
+      }
+    }
+    throw error;
+  }
 };
