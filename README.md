@@ -19,7 +19,9 @@ Set `FETCH_ON_START=true` to refresh from bank whenever the server starts. Set `
 
 ## Daily schedule
 
-The AWS Lambda function in `aws-lambda/index.mjs` fetches CBU's gold prices and USD rate. Amazon EventBridge Scheduler invokes it daily at 11:00 Asia/Tashkent. Lambda commits each snapshot to `public/data/history.json` through GitHub's Contents API; that push starts the GitHub Pages deployment workflow. Each snapshot uses the collection date in Uzbekistan time and keeps CBU's publication date and time. A repeat run updates that day's row without creating duplicates. If a run fails, the archive records that date as unavailable; when a later run succeeds, it also fills any calendar dates that were entirely missed with unavailable rows instead of leaving invisible gaps.
+The repository also has a GitHub Actions fallback in [`record-prices.yml`](.github/workflows/record-prices.yml). It runs three times daily, writes the archive directly with GitHub's built-in token, and records an unavailable row when CBU cannot be reached. This removes the dependency on a separately deployed Lambda for the durable history.
+
+In **Settings → Actions → General**, set **Workflow permissions** to **Read and write permissions** so the recorder can commit `history.json`. After pushing this workflow, use **Actions → Record daily gold prices → Run workflow** once to seed any missed dates immediately.
 
 ### Use the Vercel daily recorder
 

@@ -1,0 +1,36 @@
+name: Record daily gold prices
+
+on:
+  schedule:
+    # Three independent attempts make a missed GitHub-hosted runner or a short
+    # CBU outage visible and recoverable on the same Uzbekistan calendar day.
+    - cron: '17 6,10,14 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: record-daily-gold-prices
+  cancel-in-progress: false
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Record the current price or an unavailable marker
+        run: node scripts/record-history.mjs
+      - name: Commit archive changes
+        run: |
+          if git diff --quiet -- public/data/history.json; then
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/data/history.json
+          git commit -m "Record daily gold price history"
+          git push
