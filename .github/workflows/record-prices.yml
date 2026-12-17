@@ -1,6 +1,12 @@
 name: Record daily gold prices
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/record-prices.yml'
+      - 'scripts/record-history.mjs'
   schedule:
     # Three independent attempts make a missed GitHub-hosted runner or a short
     # CBU outage visible and recoverable on the same Uzbekistan calendar day.
