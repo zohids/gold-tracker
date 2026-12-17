@@ -19,9 +19,7 @@ Set `FETCH_ON_START=true` to refresh from bank whenever the server starts. Set `
 
 ## Daily schedule
 
-The repository also has a GitHub Actions fallback in [`record-prices.yml`](.github/workflows/record-prices.yml). It runs three times daily, writes the archive directly with GitHub's built-in token, and records an unavailable row when CBU cannot be reached. This removes the dependency on a separately deployed Lambda for the durable history.
-
-In **Settings → Actions → General**, set **Workflow permissions** to **Read and write permissions** so the recorder can commit `history.json`. After pushing this workflow, use **Actions → Record daily gold prices → Run workflow** once to seed any missed dates immediately.
+For the Vercel deployment, the Vercel cron is the only scheduled archive recorder. It records an unavailable row when CBU cannot be reached, and a later successful run fills any calendar dates missed during an outage rather than leaving invisible gaps.
 
 ### Use the Vercel daily recorder
 
