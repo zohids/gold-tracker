@@ -1,4 +1,4 @@
-import { saveQuote } from '../lib/archive.js';
+import { saveQuote, collectionDate } from '../lib/archive.js';
 
 const SOURCE_URL = 'https://cbu.uz/en/banknotes-coins/gold-bars/prices/';
 const FX_URL = 'https://cbu.uz/en/arkhiv-kursov-valyut/json/USD';
@@ -93,7 +93,9 @@ export default async function handler(_request, response) {
     const quote = await fetchCurrentCbuPrices();
     if (process.env.VERCEL_ENV === 'production' && new Date().getUTCHours() >= 6 && new Date().getUTCHours() < 19) {
       try {
-        await saveQuote(quote);
+        const date = collectionDate();
+        await saveQuote(quote, date);
+        quote.date = date;
         quote.archived = true;
       } catch (error) {
         console.error('Live quote archive failed', error);

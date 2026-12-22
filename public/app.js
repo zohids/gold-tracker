@@ -137,7 +137,10 @@ function showRange(days) {
 async function load() {
   try {
     const [historyResponse, currentResponse] = await Promise.all([
-      fetch(`data/history.json?updated=${Date.now()}`, { cache: 'no-store' }),
+      fetch('/api/history', { cache: 'no-store' }).then(r => {
+        if (!r.ok || !r.headers.get('X-Archive-Source')) throw new Error('Archive unavailable');
+        return r;
+      }).catch(() => fetch('data/history.json', { cache: 'no-store' })),
       fetch('/api/current', { cache: 'no-store' }).catch(() => null),
     ]);
     if (!historyResponse.ok) throw new Error('Unable to load price data');
@@ -147,7 +150,7 @@ async function load() {
     const live = currentResponse?.ok ? await currentResponse.json() : null;
     const current = live || history.find(row => row.bars?.length);
     if (live?.archived === false) $('.history-footer').textContent = 'Live price available · Archive save failed';
-    const currentDate = live?.archived === false ? null : live?.date;
+    const currentDate = live?.archived ? live.date : null;
     priceHistory = currentDate
       ? [current, ...history.filter((snapshot) => snapshot.date !== currentDate)]
       : history;
