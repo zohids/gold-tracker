@@ -1,3 +1,5 @@
+import { saveQuote } from '../lib/archive.js';
+
 const SOURCE_URL = 'https://cbu.uz/en/banknotes-coins/gold-bars/prices/';
 const FX_URL = 'https://cbu.uz/en/arkhiv-kursov-valyut/json/USD';
 const MONTHS = { Jan: '01', Feb: '02', Mar: '03', Apr: '04', May: '05', Jun: '06', Jul: '07', Aug: '08', Sep: '09', Oct: '10', Nov: '11', Dec: '12' };
@@ -88,7 +90,17 @@ export async function fetchCurrentCbuPrices() {
 export default async function handler(_request, response) {
   try {
     response.setHeader('Cache-Control', 'no-store, max-age=0');
-    response.status(200).json(await fetchCurrentCbuPrices());
+    const quote = await fetchCurrentCbuPrices();
+    if (process.env.VERCEL_ENV === 'production' && new Date().getUTCHours() >= 6 && new Date().getUTCHours() < 19) {
+      try {
+        await saveQuote(quote);
+        quote.archived = true;
+      } catch (error) {
+        console.error('Live quote archive failed', error);
+        quote.archived = false;
+      }
+    }
+    response.status(200).json(quote);
   } catch (error) {
     response.setHeader('Cache-Control', 'no-store, max-age=0');
     response.status(502).json({ error: 'Unable to fetch current CBU prices', detail: error.message });

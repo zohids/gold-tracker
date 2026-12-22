@@ -58,7 +58,7 @@ function renderHistory(history) {
     const delta = currentGram !== null && previousGram !== null ? currentGram - previousGram : null;
     const direction = delta === null || delta === 0 ? '—' : `${delta > 0 ? '+' : '−'}${number.format(Math.abs(delta))}`;
     const cls = delta > 0 ? '' : delta < 0 ? 'down' : '';
-    const variance = previousGram === null || previousGram === 0 ? null : (delta / previousGram) * 100;
+    const variance = delta === null || !previousGram ? null : (delta / previousGram) * 100;
     const varianceText = variance === null ? '—' : (variance > 0 ? '+' : '') + variance.toFixed(2) + '%';
     return `<div class="history-row${isUnavailable ? ' is-unavailable' : ''}">
       <span class="history-date" title="${isUnavailable ? 'No price data was captured' : `CBU publication date: ${formatDate(snapshot.sourceDate || snapshot.date)}`}">${formatDate(snapshot.date)}<small>${isUnavailable ? 'NO DATA CAPTURED' : `CBU ${formatDate(snapshot.sourceDate || snapshot.date)}`}</small></span>
@@ -138,17 +138,20 @@ async function load() {
   try {
     const [historyResponse, currentResponse] = await Promise.all([
       fetch(`data/history.json?updated=${Date.now()}`, { cache: 'no-store' }),
-      fetch('/api/current', { cache: 'no-store' }),
+      fetch('/api/current', { cache: 'no-store' }).catch(() => null),
     ]);
     if (!historyResponse.ok) throw new Error('Unable to load price data');
     const history = await historyResponse.json();
     // The Vercel function supplies a fresh CBU quote on every page load. The
     // JSON file remains the durable daily archive and is used if CBU is down.
-    const current = currentResponse.ok ? await currentResponse.json() : (history[0] || null);
-    const currentDate = current?.date;
+    const live = currentResponse?.ok ? await currentResponse.json() : null;
+    const current = live || history.find(row => row.bars?.length);
+    if (live?.archived === false) $('.history-footer').textContent = 'Live price available · Archive save failed';
+    const currentDate = live?.archived === false ? null : live?.date;
     priceHistory = currentDate
       ? [current, ...history.filter((snapshot) => snapshot.date !== currentDate)]
       : history;
+    priceHistory.sort((a,b) => b.date.localeCompare(a.date));
     renderCurrent(current);
     historyPage = 1;
     renderHistory(priceHistory);

@@ -1,5 +1,71 @@
 [
   {
+    "date": "2026-12-22",
+    "sourceDate": "2026-12-22",
+    "publishedAt": "2026-12-22T09:57:00+05:00",
+    "bars": [
+      {
+        "weight": 5,
+        "selling": 7667000,
+        "buybackIntact": 7028000,
+        "buybackDamaged": 6957000
+      },
+      {
+        "weight": 10,
+        "selling": 15333000,
+        "buybackIntact": 14055000,
+        "buybackDamaged": 13913000
+      },
+      {
+        "weight": 20,
+        "selling": 30666000,
+        "buybackIntact": 28111000,
+        "buybackDamaged": 27827000
+      },
+      {
+        "weight": 50,
+        "selling": 76665000,
+        "buybackIntact": 70277000,
+        "buybackDamaged": 69567000
+      },
+      {
+        "weight": 100,
+        "selling": 153331000,
+        "buybackIntact": 140553000,
+        "buybackDamaged": 139134000
+      }
+    ],
+    "usdRate": 12071.14,
+    "usdRateDate": "2026-12-22",
+    "sourceUrl": "https://cbu.uz/en/banknotes-coins/gold-bars/prices/",
+    "fetchedAt": "2026-12-22T10:52:50.458Z",
+    "status": "available"
+  },
+  {
+    "date": "2026-12-21",
+    "status": "unavailable",
+    "bars": [],
+    "failureReason": "No collection was recorded for this date."
+  },
+  {
+    "date": "2026-12-20",
+    "status": "unavailable",
+    "bars": [],
+    "failureReason": "No collection was recorded for this date."
+  },
+  {
+    "date": "2026-12-19",
+    "status": "unavailable",
+    "bars": [],
+    "failureReason": "No collection was recorded for this date."
+  },
+  {
+    "date": "2026-12-18",
+    "status": "unavailable",
+    "bars": [],
+    "failureReason": "No collection was recorded for this date."
+  },
+  {
     "date": "2026-12-17",
     "sourceDate": "2026-12-17",
     "publishedAt": "2026-12-17T09:45:00+05:00",
