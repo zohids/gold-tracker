@@ -1,3 +1,5 @@
+import { weekend, weekendNote } from './weekend.js';
+
 const $ = (selector) => document.querySelector(selector);
 const number = new Intl.NumberFormat('en-US');
 const dollars = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -60,8 +62,12 @@ function renderHistory(history) {
     const cls = delta > 0 ? '' : delta < 0 ? 'down' : '';
     const variance = delta === null || !previousGram ? null : (delta / previousGram) * 100;
     const varianceText = variance === null ? '—' : (variance > 0 ? '+' : '') + variance.toFixed(2) + '%';
-    return `<div class="history-row${isUnavailable ? ' is-unavailable' : ''}">
-      <span class="history-date" title="${isUnavailable ? 'No price data was captured' : `CBU publication date: ${formatDate(snapshot.sourceDate || snapshot.date)}`}">${formatDate(snapshot.date)}<small>${isUnavailable ? 'NO DATA CAPTURED' : `CBU ${formatDate(snapshot.sourceDate || snapshot.date)}`}</small></span>
+    const day = weekend(snapshot.date);
+    const note = weekendNote(snapshot, history);
+    return `<div class="history-row${day ? ' is-weekend' : ''}${isUnavailable ? ' is-unavailable' : ''}">
+      <span class="history-date">${day ? `<b class="weekday">${day}</b> ` : ''}${formatDate(snapshot.date)}
+        ${note ? `<span class="weekend-note">${note}</span>` : ''}
+        <small>${isUnavailable ? 'NO DATA CAPTURED' : `CBU ${formatDate(snapshot.sourceDate || snapshot.date)}`}</small></span>
       <span class="mono">${moneyPair(pricePerGram(snapshot), snapshot.usdRate)}</span>
       <span class="mono">${moneyPair(selling, snapshot.usdRate)}</span>
       <span class="change ${cls}">${direction} UZS</span>
